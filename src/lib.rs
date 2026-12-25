@@ -20,7 +20,10 @@
 //!    assert_eq!(en_stemmer.stem("fruitlessly"), "fruitless");
 //! }
 //! ```
+#[cfg(feature="serde")]
 extern crate serde;
+
+#[cfg(feature="serde")]
 #[macro_use]
 extern crate serde_derive;
 
@@ -33,10 +36,10 @@ use snowball::algorithms;
 
 /// Enum of all supported algorithms.
 /// Check the [Snowball-Website](https://snowballstem.org/) for details.
-#[derive(Debug, Serialize, Deserialize, Eq, PartialEq, Copy, Clone)]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
+#[derive(Debug, Eq, PartialEq, Copy, Clone)]
 pub enum Algorithm {
     Arabic,
-    Armenian,
     Danish,
     Dutch,
     English,
@@ -57,6 +60,7 @@ pub enum Algorithm {
 }
 
 /// Wrapps a usable interface around the actual stemmer implementation
+#[derive(Clone)]
 pub struct Stemmer {
     stemmer: fn(&mut SnowballEnv) -> bool,
 }
@@ -66,7 +70,6 @@ impl Stemmer {
     pub fn create(lang: Algorithm) -> Self {
         match lang {
             Algorithm::Arabic => Stemmer { stemmer: algorithms::arabic::stem },
-            Algorithm::Armenian => Stemmer { stemmer: algorithms::armenian::stem },
             Algorithm::Danish => Stemmer { stemmer: algorithms::danish::stem },
             Algorithm::Dutch => Stemmer { stemmer: algorithms::dutch::stem },
             Algorithm::English => Stemmer { stemmer: algorithms::english::stem },
@@ -305,6 +308,22 @@ mod tests {
     }
 
     #[test]
+    fn greek_stale_slice_test() {
+        // Used to panic with `byte index 16 is out of bounds`, see qdrant/qdrant#11386
+        stemms_to("αντίθετε", "αντιθετ", Algorithm::Greek);
+        stemms_to("ΑΝΤΙΘΕΤΕ", "αντιθετ", Algorithm::Greek);
+    }
+
+    #[test]
+    fn greek_does_not_panic_test() {
+        // https://github.com/CurrySoftware/rust-stemmers/issues/28
+        let stemmer = Stemmer::create(Algorithm::Greek);
+        for word in &["ανευρετε", "ισαισα"] {
+            assert!(!stemmer.stem(word).is_empty());
+        }
+    }
+
+    #[test]
     fn norwegian_test() {
         use std::fs;
         use std::io;
@@ -320,6 +339,27 @@ mod tests {
                       res.unwrap().as_str(),
                       Algorithm::Norwegian);
         }
+    }
+
+    #[cfg(feature = "serde")]
+    fn dummy_serialization_function<T: serde::Serialize>(x: T) {
+        drop(x)
+    }
+
+    #[cfg(feature = "serde")]
+    fn dummy_deserialization_function<T: serde::de::DeserializeOwned>(x: T) {
+        drop(x)
+    }
+
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn serialization() {
+        let algorithm = Algorithm::English;
+        dummy_deserialization_function(algorithm);
+
+        let algorithm2 = Algorithm::Spanish;
+        dummy_serialization_function(algorithm2);
     }
 
 }
