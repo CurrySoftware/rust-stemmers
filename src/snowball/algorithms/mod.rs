@@ -1,4 +1,6 @@
 pub mod arabic;
+// Not exposed in 1.x: a new `Algorithm` variant breaks exhaustive matches downstream.
+#[allow(dead_code)]
 pub mod armenian;
 pub mod danish;
 pub mod dutch;

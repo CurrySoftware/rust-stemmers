@@ -40,7 +40,6 @@ use snowball::algorithms;
 #[derive(Debug, Eq, PartialEq, Copy, Clone)]
 pub enum Algorithm {
     Arabic,
-    Armenian,
     Danish,
     Dutch,
     English,
@@ -71,7 +70,6 @@ impl Stemmer {
     pub fn create(lang: Algorithm) -> Self {
         match lang {
             Algorithm::Arabic => Stemmer { stemmer: algorithms::arabic::stem },
-            Algorithm::Armenian => Stemmer { stemmer: algorithms::armenian::stem },
             Algorithm::Danish => Stemmer { stemmer: algorithms::danish::stem },
             Algorithm::Dutch => Stemmer { stemmer: algorithms::dutch::stem },
             Algorithm::English => Stemmer { stemmer: algorithms::english::stem },
@@ -314,6 +312,15 @@ mod tests {
         // Used to panic with `byte index 16 is out of bounds`, see qdrant/qdrant#11386
         stemms_to("αντίθετε", "αντιθετ", Algorithm::Greek);
         stemms_to("ΑΝΤΙΘΕΤΕ", "αντιθετ", Algorithm::Greek);
+    }
+
+    #[test]
+    fn greek_does_not_panic_test() {
+        // https://github.com/CurrySoftware/rust-stemmers/issues/28
+        let stemmer = Stemmer::create(Algorithm::Greek);
+        for word in &["ανευρετε", "ισαισα"] {
+            assert!(!stemmer.stem(word).is_empty());
+        }
     }
 
     #[test]
