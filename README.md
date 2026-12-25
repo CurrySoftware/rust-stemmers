@@ -47,22 +47,32 @@ Generated from Snowball 3.2.1:
 
 # Upgrading from 1.x
 
-**Version 2.0 stems some words differently. If you store stems, for example in a search index, rebuild it when you upgrade.** Otherwise some words will no longer be found.
+**Version 2.0 stems some words differently.** If you store stems, for example in a search index, searches for those words can miss documents until you rebuild it. How much this matters depends on the language:
 
-Share of words with a different stem, measured on Snowball's test vocabularies:
+-   **Dutch, Romanian:** rebuild when you upgrade. For Dutch, you can use `Algorithm::DutchPorter` until then.
+-   **German, Swedish:** rebuilding is recommended.
+-   **French, Italian, Turkish:** rebuilding is recommended if your tokenizer keeps apostrophes inside words, as in `d'altronde`. Otherwise few or no words change.
+-   **Russian:** rebuilding is recommended if your text uses `ё`. Other words do not change.
+-   **Other languages:** few or no words change, so rebuild when convenient.
 
-| Language | Changed |
-| --- | ---: |
-| Dutch | 45.8% |
-| Romanian | 15.2% |
-| Turkish | 9.6% |
-| Italian | 5.0% |
-| French | 4.2% |
-| German | 3.6% |
-| Swedish | 1.8% |
-| Norwegian | 0.7% |
-| Danish, English, Finnish, Russian, Spanish | below 0.3% |
-| Arabic, Greek, Hungarian, Portuguese, Tamil | none found |
+Share of distinct words with a different stem, measured on Snowball's test vocabularies:
+
+| Language | Changed | Mostly affects |
+| --- | ---: | --- |
+| Dutch | 45.8% | all kinds of words (new algorithm) |
+| Romanian | 15.2% | words with `ş`, `ţ`, `ș` or `ț` |
+| Turkish | 9.6% | words with an apostrophe |
+| Italian | 5.0% | words with an apostrophe |
+| French | 4.2% | words with an apostrophe |
+| German | 3.6% | verb forms like `bedeutet` |
+| Swedish | 1.8% | |
+| Norwegian | 0.7% | |
+| Danish, English, Finnish, Russian, Spanish | below 0.3% | |
+| Arabic, Greek, Hungarian, Portuguese, Tamil | none found | |
+
+These numbers do not say how much of a typical text changes: every word counts once, no matter how common it is. Snowball also adds words to these lists to test its changes, which makes some numbers higher.
+
+Other changes:
 
 -   Snowball replaced its Dutch stemmer. To keep the old one, use `Algorithm::DutchPorter`.
 -   `Algorithm` is now `#[non_exhaustive]`, so a `match` on it needs a `_` arm. In return, new languages can be added without another breaking release.
