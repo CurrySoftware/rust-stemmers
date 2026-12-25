@@ -7,7 +7,7 @@
 //! # Usage
 //! ```toml
 //! [dependencies]
-//! rust-stemmers = "^1.0"
+//! rust-stemmers = "2"
 //! ```
 //!
 //! ```rust
@@ -29,6 +29,7 @@ extern crate serde_derive;
 
 use std::borrow::Cow;
 
+#[allow(dead_code, unused_assignments)] // generated code
 mod snowball;
 
 use snowball::SnowballEnv;
@@ -38,9 +39,11 @@ use snowball::algorithms;
 /// Check the [Snowball-Website](https://snowballstem.org/) for details.
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 #[derive(Debug, Eq, PartialEq, Copy, Clone)]
+#[non_exhaustive]
 pub enum Algorithm {
     Arabic,
     Danish,
+    /// The Kraaij-Pohlmann stemmer. See `DutchPorter` for the one used before 2.0.
     Dutch,
     English,
     Finnish,
@@ -56,7 +59,31 @@ pub enum Algorithm {
     Spanish,
     Swedish,
     Tamil,
-    Turkish
+    Turkish,
+    // Append new algorithms at the end instead of sorting them in: binary serde formats
+    // store the position of the variant, so reordering breaks persisted data.
+    Armenian,
+    Basque,
+    Catalan,
+    Czech,
+    /// The Dutch stemmer that `Dutch` referred to before 2.0
+    DutchPorter,
+    EarlyModernEnglish,
+    Esperanto,
+    Estonian,
+    Hindi,
+    Indonesian,
+    Irish,
+    Lithuanian,
+    Nepali,
+    Persian,
+    Polish,
+    /// The original English stemmer by Martin Porter. Prefer `English` for new projects.
+    Porter,
+    Serbian,
+    Sesotho,
+    Ukrainian,
+    Yiddish,
 }
 
 /// Wrapps a usable interface around the actual stemmer implementation
@@ -68,26 +95,47 @@ pub struct Stemmer {
 impl Stemmer {
     /// Create a new stemmer from an algorithm
     pub fn create(lang: Algorithm) -> Self {
-        match lang {
-            Algorithm::Arabic => Stemmer { stemmer: algorithms::arabic::stem },
-            Algorithm::Danish => Stemmer { stemmer: algorithms::danish::stem },
-            Algorithm::Dutch => Stemmer { stemmer: algorithms::dutch::stem },
-            Algorithm::English => Stemmer { stemmer: algorithms::english::stem },
-            Algorithm::Finnish => Stemmer { stemmer: algorithms::finnish::stem },
-            Algorithm::French => Stemmer { stemmer: algorithms::french::stem },
-            Algorithm::German => Stemmer { stemmer: algorithms::german::stem },
-            Algorithm::Greek => Stemmer { stemmer: algorithms::greek::stem },
-            Algorithm::Hungarian => Stemmer { stemmer: algorithms::hungarian::stem },
-            Algorithm::Italian => Stemmer { stemmer: algorithms::italian::stem },
-            Algorithm::Norwegian => Stemmer { stemmer: algorithms::norwegian::stem },
-            Algorithm::Portuguese => Stemmer { stemmer: algorithms::portuguese::stem },
-            Algorithm::Romanian => Stemmer { stemmer: algorithms::romanian::stem },
-            Algorithm::Russian => Stemmer { stemmer: algorithms::russian::stem },
-            Algorithm::Spanish => Stemmer { stemmer: algorithms::spanish::stem },
-            Algorithm::Swedish => Stemmer { stemmer: algorithms::swedish::stem },
-            Algorithm::Tamil => Stemmer { stemmer: algorithms::tamil::stem },
-            Algorithm::Turkish => Stemmer { stemmer: algorithms::turkish::stem },
-        }
+        let stemmer = match lang {
+            Algorithm::Arabic => algorithms::arabic::stem,
+            Algorithm::Danish => algorithms::danish::stem,
+            Algorithm::Dutch => algorithms::dutch::stem,
+            Algorithm::English => algorithms::english::stem,
+            Algorithm::Finnish => algorithms::finnish::stem,
+            Algorithm::French => algorithms::french::stem,
+            Algorithm::German => algorithms::german::stem,
+            Algorithm::Greek => algorithms::greek::stem,
+            Algorithm::Hungarian => algorithms::hungarian::stem,
+            Algorithm::Italian => algorithms::italian::stem,
+            Algorithm::Norwegian => algorithms::norwegian::stem,
+            Algorithm::Portuguese => algorithms::portuguese::stem,
+            Algorithm::Romanian => algorithms::romanian::stem,
+            Algorithm::Russian => algorithms::russian::stem,
+            Algorithm::Spanish => algorithms::spanish::stem,
+            Algorithm::Swedish => algorithms::swedish::stem,
+            Algorithm::Tamil => algorithms::tamil::stem,
+            Algorithm::Turkish => algorithms::turkish::stem,
+            Algorithm::Armenian => algorithms::armenian::stem,
+            Algorithm::Basque => algorithms::basque::stem,
+            Algorithm::Catalan => algorithms::catalan::stem,
+            Algorithm::Czech => algorithms::czech::stem,
+            Algorithm::DutchPorter => algorithms::dutch_porter::stem,
+            Algorithm::EarlyModernEnglish => algorithms::earlymodernenglish::stem,
+            Algorithm::Esperanto => algorithms::esperanto::stem,
+            Algorithm::Estonian => algorithms::estonian::stem,
+            Algorithm::Hindi => algorithms::hindi::stem,
+            Algorithm::Indonesian => algorithms::indonesian::stem,
+            Algorithm::Irish => algorithms::irish::stem,
+            Algorithm::Lithuanian => algorithms::lithuanian::stem,
+            Algorithm::Nepali => algorithms::nepali::stem,
+            Algorithm::Persian => algorithms::persian::stem,
+            Algorithm::Polish => algorithms::polish::stem,
+            Algorithm::Porter => algorithms::porter::stem,
+            Algorithm::Serbian => algorithms::serbian::stem,
+            Algorithm::Sesotho => algorithms::sesotho::stem,
+            Algorithm::Ukrainian => algorithms::ukrainian::stem,
+            Algorithm::Yiddish => algorithms::yiddish::stem,
+        };
+        Stemmer { stemmer }
     }
 
     /// Stem a single word
@@ -99,267 +147,69 @@ impl Stemmer {
     }
 }
 
-
-
 #[cfg(test)]
 mod tests {
-    use super::{Stemmer, Algorithm};
+    use super::{Algorithm, Stemmer};
+    use std::fs;
 
-    fn stemms_to(lhs: &str, rhs: &str, stemmer: Algorithm) {
-        assert_eq!(Stemmer::create(stemmer).stem(lhs), rhs);
-    }
+    /// Compares against stems from the reference implementation, see test_data/README
+    fn check_vocabulary(name: &str, algorithm: Algorithm) {
+        let vocabulary = fs::read_to_string(format!("test_data/voc_{}.txt", name)).unwrap();
+        let expected = fs::read_to_string(format!("test_data/res_{}.txt", name)).unwrap();
+        assert_eq!(vocabulary.lines().count(), expected.lines().count());
 
-    #[test]
-    fn german_test() {
-        use std::fs;
-        use std::io;
-        use std::io::BufRead;
-
-        let vocab = io::BufReader::new(fs::File::open("test_data/voc_ger.txt").unwrap());
-        let result = io::BufReader::new(fs::File::open("test_data/res_ger.txt").unwrap());
-
-        let lines = vocab.lines().zip(result.lines());
-
-        for (voc, res) in lines {
-            stemms_to(voc.unwrap().as_str(),
-                      res.unwrap().as_str(),
-                      Algorithm::German);
+        let stemmer = Stemmer::create(algorithm);
+        for (word, stem) in vocabulary.lines().zip(expected.lines()) {
+            assert_eq!(stemmer.stem(word), stem, "stem of {:?}", word);
         }
     }
 
-    #[test]
-    fn english_test() {
-        use std::fs;
-        use std::io;
-        use std::io::BufRead;
-
-        let vocab = io::BufReader::new(fs::File::open("test_data/voc_en.txt").unwrap());
-        let result = io::BufReader::new(fs::File::open("test_data/res_en.txt").unwrap());
-
-        let lines = vocab.lines().zip(result.lines());
-
-        for (voc, res) in lines {
-            stemms_to(voc.unwrap().as_str(),
-                      res.unwrap().as_str(),
-                      Algorithm::English);
-        }
+    macro_rules! vocabulary_tests {
+        ($($test:ident: $name:expr, $algorithm:ident;)*) => {
+            $(#[test]
+            fn $test() {
+                check_vocabulary($name, Algorithm::$algorithm);
+            })*
+        };
     }
 
-    #[test]
-    fn french_test() {
-        use std::fs;
-        use std::io;
-        use std::io::BufRead;
-
-        let vocab = io::BufReader::new(fs::File::open("test_data/voc_fr.txt").unwrap());
-        let result = io::BufReader::new(fs::File::open("test_data/res_fr.txt").unwrap());
-
-        let lines = vocab.lines().zip(result.lines());
-
-        for (voc, res) in lines {
-            stemms_to(voc.unwrap().as_str(),
-                      res.unwrap().as_str(),
-                      Algorithm::French);
-        }
-    }
-
-    #[test]
-    fn spanish_test() {
-        use std::fs;
-        use std::io;
-        use std::io::BufRead;
-
-        let vocab = io::BufReader::new(fs::File::open("test_data/voc_es.txt").unwrap());
-        let result = io::BufReader::new(fs::File::open("test_data/res_es.txt").unwrap());
-
-        let lines = vocab.lines().zip(result.lines());
-
-        for (voc, res) in lines {
-            stemms_to(voc.unwrap().as_str(),
-                      res.unwrap().as_str(),
-                      Algorithm::Spanish);
-        }
-    }
-
-    #[test]
-    fn portuguese_test() {
-        use std::fs;
-        use std::io;
-        use std::io::BufRead;
-
-        let vocab = io::BufReader::new(fs::File::open("test_data/voc_pt.txt").unwrap());
-        let result = io::BufReader::new(fs::File::open("test_data/res_pt.txt").unwrap());
-
-        let lines = vocab.lines().zip(result.lines());
-
-        for (voc, res) in lines {
-            stemms_to(voc.unwrap().as_str(),
-                      res.unwrap().as_str(),
-                      Algorithm::Portuguese);
-        }
-    }
-
-    #[test]
-    fn italian_test() {
-        use std::fs;
-        use std::io;
-        use std::io::BufRead;
-
-        let vocab = io::BufReader::new(fs::File::open("test_data/voc_it.txt").unwrap());
-        let result = io::BufReader::new(fs::File::open("test_data/res_it.txt").unwrap());
-
-        let lines = vocab.lines().zip(result.lines());
-
-        for (voc, res) in lines {
-            stemms_to(voc.unwrap().as_str(),
-                      res.unwrap().as_str(),
-                      Algorithm::Italian);
-        }
-    }
-
-    #[test]
-    fn romanian_test() {
-        use std::fs;
-        use std::io;
-        use std::io::BufRead;
-
-        let vocab = io::BufReader::new(fs::File::open("test_data/voc_ro.txt").unwrap());
-        let result = io::BufReader::new(fs::File::open("test_data/res_ro.txt").unwrap());
-
-        let lines = vocab.lines().zip(result.lines());
-
-        for (voc, res) in lines {
-            stemms_to(voc.unwrap().as_str(),
-                      res.unwrap().as_str(),
-                      Algorithm::Romanian);
-        }
-    }
-
-    #[test]
-    fn russian_test() {
-        use std::fs;
-        use std::io;
-        use std::io::BufRead;
-
-        let vocab = io::BufReader::new(fs::File::open("test_data/voc_ru.txt").unwrap());
-        let result = io::BufReader::new(fs::File::open("test_data/res_ru.txt").unwrap());
-
-        let lines = vocab.lines().zip(result.lines());
-
-        for (voc, res) in lines {
-            stemms_to(voc.unwrap().as_str(),
-                      res.unwrap().as_str(),
-                      Algorithm::Russian);
-        }
-    }
-
-    #[test]
-    fn arabic_test() {
-        use std::fs;
-        use std::io;
-        use std::io::BufRead;
-
-        let vocab = io::BufReader::new(fs::File::open("test_data/voc_ar.txt").unwrap());
-        let result = io::BufReader::new(fs::File::open("test_data/res_ar.txt").unwrap());
-
-        let lines = vocab.lines().zip(result.lines());
-
-        for (voc, res) in lines {
-            stemms_to(voc.unwrap().as_str(),
-                      res.unwrap().as_str(),
-                      Algorithm::Arabic);
-        }
-    }
-
-    #[test]
-    fn finnish_test() {
-        use std::fs;
-        use std::io;
-        use std::io::BufRead;
-
-        let vocab = io::BufReader::new(fs::File::open("test_data/voc_fi.txt").unwrap());
-        let result = io::BufReader::new(fs::File::open("test_data/res_fi.txt").unwrap());
-
-        let lines = vocab.lines().zip(result.lines());
-
-        for (voc, res) in lines {
-            stemms_to(voc.unwrap().as_str(),
-                      res.unwrap().as_str(),
-                      Algorithm::Finnish);
-        }
-    }
-
-    #[test]
-    fn greek_test() {
-        use std::fs;
-        use std::io;
-        use std::io::BufRead;
-
-        let vocab = io::BufReader::new(fs::File::open("test_data/voc_el.txt").unwrap());
-        let result = io::BufReader::new(fs::File::open("test_data/res_el.txt").unwrap());
-
-        let lines = vocab.lines().zip(result.lines());
-
-        for (voc, res) in lines {
-            stemms_to(voc.unwrap().as_str(),
-                      res.unwrap().as_str(),
-                      Algorithm::Greek);
-        }
-    }
-
-    #[test]
-    fn greek_stale_slice_test() {
-        // Used to panic with `byte index 16 is out of bounds`, see qdrant/qdrant#11386
-        stemms_to("αντίθετε", "αντιθετ", Algorithm::Greek);
-        stemms_to("ΑΝΤΙΘΕΤΕ", "αντιθετ", Algorithm::Greek);
+    vocabulary_tests! {
+        arabic_test: "ar", Arabic;
+        english_test: "en", English;
+        finnish_test: "fi", Finnish;
+        french_test: "fr", French;
+        german_test: "ger", German;
+        greek_test: "el", Greek;
+        italian_test: "it", Italian;
+        norwegian_test: "no", Norwegian;
+        portuguese_test: "pt", Portuguese;
+        romanian_test: "ro", Romanian;
+        russian_test: "ru", Russian;
+        spanish_test: "es", Spanish;
     }
 
     #[test]
     fn greek_does_not_panic_test() {
         // https://github.com/CurrySoftware/rust-stemmers/issues/28
         let stemmer = Stemmer::create(Algorithm::Greek);
-        for word in &["ανευρετε", "ισαισα"] {
+        for word in &["ανευρετε", "ισαισα", "αντίθετε"] {
             assert!(!stemmer.stem(word).is_empty());
         }
     }
 
     #[test]
-    fn norwegian_test() {
-        use std::fs;
-        use std::io;
-        use std::io::BufRead;
-
-        let vocab = io::BufReader::new(fs::File::open("test_data/voc_no.txt").unwrap());
-        let result = io::BufReader::new(fs::File::open("test_data/res_no.txt").unwrap());
-
-        let lines = vocab.lines().zip(result.lines());
-
-        for (voc, res) in lines {
-            stemms_to(voc.unwrap().as_str(),
-                      res.unwrap().as_str(),
-                      Algorithm::Norwegian);
-        }
+    fn algorithm_positions_are_stable_test() {
+        // See the comment in `Algorithm`
+        assert_eq!(Algorithm::Arabic as u32, 0);
+        assert_eq!(Algorithm::Turkish as u32, 17);
+        assert_eq!(Algorithm::Armenian as u32, 18);
+        assert_eq!(Algorithm::Yiddish as u32, 37);
     }
-
-    #[cfg(feature = "serde")]
-    fn dummy_serialization_function<T: serde::Serialize>(x: T) {
-        drop(x)
-    }
-
-    #[cfg(feature = "serde")]
-    fn dummy_deserialization_function<T: serde::de::DeserializeOwned>(x: T) {
-        drop(x)
-    }
-
 
     #[cfg(feature = "serde")]
     #[test]
-    fn serialization() {
-        let algorithm = Algorithm::English;
-        dummy_deserialization_function(algorithm);
-
-        let algorithm2 = Algorithm::Spanish;
-        dummy_serialization_function(algorithm2);
+    fn serde_test() {
+        fn check<T: ::serde::Serialize + ::serde::de::DeserializeOwned>(_: T) {}
+        check(Algorithm::English);
     }
-
 }

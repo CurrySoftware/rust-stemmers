@@ -1,3 +1,6 @@
+The res_*.txt files are the output of the C reference implementation (Snowball 3.2.1)
+for the words in voc_*.txt.
+
 The file voc_ar.txt is based on the arabic vocabulary list in the snowball-data
 repository: https://github.com/snowballstem/snowball-data.
 Their file was produced from the "Arabic Wordlist for Spellchecking"
