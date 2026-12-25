@@ -22,3 +22,20 @@ jobs:
       run: cargo test --verbose
     - name: Run tests without serde
       run: cargo test --verbose --no-default-features
+
+  vocabularies:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/checkout@v4
+      with:
+        repository: snowballstem/snowball-data
+        # Has no release tags. This is the last commit before Snowball 3.2.1.
+        ref: 019921c3a41c2b70063ee3feb215a00c8e594597
+        path: snowball-data
+    - name: Check all stemmers against the official vocabularies
+      run: |
+        gunzip snowball-data/*/*.gz
+        SNOWBALL_DATA=$PWD/snowball-data cargo test --release --test snowball_data -- --ignored --nocapture
